@@ -32,6 +32,8 @@
       "pous": {
         "main": [
           "PB_Start",
+          "PB_Stop",
+          "MTR_Conveyor",
           "LT_Running"
         ]
       }
