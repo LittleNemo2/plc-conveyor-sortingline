@@ -97,3 +97,41 @@ Recovery sequence: release E-stop → press Reset → press Start. No automatic 
 - **Held Start + Reset = restart.** If Start is held in while the fault is reset,
   the motor starts immediately. Planned fix in Phase 3: trigger Start on its
   rising edge (one-shot) so it needs a fresh press.
+
+  ## Phase 3 — Part counting and batch complete
+
+| Tag | Address | Description |
+|---|---|---|
+| `PE_PartPresent` | %IX0.4 | Photo-eye, TRUE = part blocking beam |
+| `LT_BatchDone` | %QX0.4 | Amber pilot light, batch complete |
+| `CNT_Total` | internal (INT) | Total parts counted |
+| `BATCH_SIZE` | internal (INT) | Batch preset, 24 |
+| `CTU_Total` | CTU instance | Part counter |
+
+**Rung 6:** `PE_PartPresent` (rising-edge contact) → `CTU_Total.CU`.
+`R` = `PB_Reset`, `PV` = `BATCH_SIZE`, `CV` → `CNT_Total`, `Q` → `LT_BatchDone`.
+
+**Rung 1 (updated):**
+`MTR_Conveyor := (↑PB_Start OR MTR_Conveyor) AND PB_Stop AND PB_EStop AND NOT FLT_EStop AND NOT LT_BatchDone`
+
+- **One-shot on the photo-eye:** one part = one count, no matter how long it
+  blocks the beam.
+- **Batch complete stops the line:** at 24 parts the done bit opens the motor rung.
+  Reset clears the count; Start begins the next batch.
+- **One-shot on Start:** fixes the Phase 2 finding. A held or stuck Start button
+  can no longer restart the line the moment a fault is reset — it needs a fresh press.
+
+### Verified in simulation
+| Test | Result |
+|---|---|
+| Photo-eye held blocked for several seconds | Count = 1 (one-shot works) |
+| 24th part | Batch light on, motor stops |
+| Start pressed at batch complete | Motor stays off |
+| Reset | Count = 0, batch light off, motor stays off |
+| Start held in while E-stop fault is reset | Fault clears, **motor stays off** |
+| Start released and pressed again | Motor runs |
+
+![One part, one count](docs/images/phase3-one-part-one-count.png)
+![Batch complete stops the line](docs/images/phase3-batch-complete-stops-line.png)
+![Batch done blocks Start](docs/images/phase3-batch-blocks-start.png)
+![Held Start cannot restart after reset](docs/images/phase3-held-start-no-restart.png)

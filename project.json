@@ -39,7 +39,10 @@
           "PB_Reset",
           "LT_Alarm",
           "FLT_EStop",
-          "pb_rese"
+          "PE_PartPresent",
+          "LT_BatchDone",
+          "CNT_Total",
+          "BATCH_SIZE"
         ]
       }
     }
