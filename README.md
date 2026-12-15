@@ -135,3 +135,51 @@ Recovery sequence: release E-stop → press Reset → press Start. No automatic 
 ![Batch complete stops the line](docs/images/phase3-batch-complete-stops-line.png)
 ![Batch done blocks Start](docs/images/phase3-batch-blocks-start.png)
 ![Held Start cannot restart after reset](docs/images/phase3-held-start-no-restart.png)
+
+
+## Phase 4 — Reject detection and timed pusher
+
+| Tag | Address | Description |
+|---|---|---|
+| `SEN_Reject` | %IX0.5 | Reject sensor, TRUE = bad part |
+| `SOL_Pusher` | %QX0.1 | Reject pusher cylinder solenoid |
+| `FLG_RejectPending` | internal | Bad part in transit to pusher |
+| `T_TRAVEL` | TIME, T#2s | Travel time, sensor to pusher |
+| `T_PUSH` | TIME, T#500ms | Pusher extend time |
+| `CNT_Reject` / `CNT_Good` | INT | Reject count / good count |
+| `TON_Travel`, `TP_Pusher`, `CTU_Reject` | FB instances | Travel timer, pusher pulse, reject counter |
+
+**Rung 7:** ↑`SEN_Reject` AND `MTR_Conveyor` → **Set** `FLG_RejectPending`
+
+**Rung 8:** `FLG_RejectPending` → `TON_Travel` (2 s) → `TP_Pusher` (0.5 s) → NOT `FLT_EStop` → `SOL_Pusher`
+
+**Rung 9:** `TON_Travel.Q` → **Reset** `FLG_RejectPending`
+
+**Rung 10:** ↑`SOL_Pusher` → `CTU_Reject` → `CNT_Reject`
+
+**Rung 11:** `SUB(CNT_Total, CNT_Reject)` → `CNT_Good`
+
+- **TON** waits for the part to travel from the sensor to the pusher.
+- **TP** fires the pusher for a fixed 0.5 s, even though its trigger lasts one scan.
+- Rejects are counted from the **pusher stroke**, not the sensor — count what
+  actually happened, not what was intended.
+- Rejects are ignored while the belt is stopped (the part isn't traveling).
+- Any fault cuts the pusher immediately via `FLT_EStop`.
+
+### Verified in simulation
+| Test | Result |
+|---|---|
+| Reject sensor trips while running | Flag set, TON times 2 s, TP fires pusher 0.5 s, flag clears |
+| Two rejects, four parts | Reject = 2, Good = 2 (Total − Reject) |
+
+![Reject and good counts](docs/images/phase4-reject-and-good-counts.png)
+
+### Findings during testing
+- **Good count can go negative.** If a reject is counted without its part passing
+  the photo-eye (sensor failure), Good = Total − Reject goes below zero. A
+  production version would clamp at 0 or flag the mismatch as a sensor fault.
+- **One part in transit at a time.** A second bad part arriving within the 2 s
+  travel window would be missed. Production lines use a shift register or FIFO
+  to track each part's position.
+- **Forced bits again.** Forcing an internal flag froze the sequence until the
+  force was released — forces are for field inputs only.

@@ -42,7 +42,14 @@
           "PE_PartPresent",
           "LT_BatchDone",
           "CNT_Total",
-          "BATCH_SIZE"
+          "BATCH_SIZE",
+          "SEN_Reject",
+          "SOL_Pusher",
+          "FLG_RejectPending",
+          "T_TRAVEL",
+          "T_PUSH",
+          "CNT_Reject",
+          "CNT_Good"
         ]
       }
     }
